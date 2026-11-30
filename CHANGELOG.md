@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Security
+- **Path traversal fixed:** a scan target such as `../../x` was used as a directory name under `logs/`. Scan bodies are now validated as plain hostnames/IPs, path-parameter endpoints return 400 for anything else, and `save_results_to_json` refuses unsafe names.
+- **CORS:** credentials are no longer enabled together with a wildcard origin; allowed origins are configurable via `CORS_ORIGINS` (comma-separated) and methods are limited to GET/POST/OPTIONS.
+- The API rate-limit store now evicts idle clients instead of growing without bound.
+
+### Added
+- **Frontend Hardening** module: third-party scripts/styles without Subresource Integrity, mixed content, forms posting over HTTP, and `target=_blank` links without `rel=noopener`.
+
+### Removed
+- Unused `langdetect` dependency, the stray `webanalyzer_socket.py`, committed `.idea/` files and the grader-generated `TODO.md`/`CHECKUP.md`. `README.TR.MD` is now `README.TR.md`.
+
 ## [3.9.0] - 2026-10-18
 
 ### Changed

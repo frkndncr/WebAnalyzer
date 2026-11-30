@@ -73,7 +73,7 @@ python -m unittest discover -s tests
 
 * **Keep PRs focused**: A single PR should address a single issue or implement a single feature.
 * **Write meaningful commit messages**: Write clean, imperative-style commit messages (e.g., `feat: add DNSSEC validation to DNS module`).
-* **Update documentation**: If you add new parameters or modify CLI flags, update both `README.md` and `README.TR.MD`.
+* **Update documentation**: If you add new parameters or modify CLI flags, update both `README.md` and `README.TR.md`.
 * **Be responsive**: Engage in code reviews and address feedback promptly.
 
 Thank you for helping make WebAnalyzer the best OSINT and domain security tool on GitHub! 🚀

@@ -100,7 +100,6 @@ iso3166>=2.0.0
 pycountry>=20.7.3
 phonenumbers>=8.12.0
 timezonefinder>=5.2.0
-langdetect>=1.0.9
 aiohttp>=3.8.0
 fake_useragent>=1.1.0
 mysql-connector-python>=8.0.0

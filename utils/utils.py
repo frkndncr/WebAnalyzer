@@ -56,6 +56,9 @@ def save_results_to_json(domain, results, output_dir="logs"):
         output_dir (str): Output directory
     """
     try:
+        # Targets become directory names: refuse anything that could leave output_dir
+        if not domain or any(c in str(domain) for c in ("/", "\\", "\x00")) or str(domain) in (".", ".."):
+            raise ValueError(f"Unsafe domain for output path: {domain!r}")
         # Create domain-specific directory
         domain_dir = os.path.join(output_dir, domain)
         os.makedirs(domain_dir, exist_ok=True)
@@ -293,4 +296,4 @@ class ProgressBar:
         print(f'\r{self.prefix} |{bar}| {percent:.1f}% {self.suffix}', end='', flush=True)
         
         if self.current >= self.total:
-            print()  # New line when complete
+            print()  # New line when complete

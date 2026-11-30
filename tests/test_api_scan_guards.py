@@ -312,3 +312,28 @@ def test_a_module_dropped_into_the_registry_shows_up_everywhere(client, monkeypa
     finally:
         registry.unregister("Contributed")
 
+
+
+# --- path traversal / CORS hardening ---------------------------------------
+
+def test_scan_rejects_path_traversal_domains(client):
+    for bad in ("../../tmp/evil", "a/b.com", "..", "x.com/../../y", "bad domain.com"):
+        r = client.post("/api/scan", json={"domain": bad, "modules": ["DNS Records"]})
+        assert r.status_code == 422, bad
+
+
+def test_path_param_endpoints_reject_bad_domain(client):
+    assert client.get("/api/results/..").status_code in (400, 404)
+    assert client.get("/api/results/bad domain").status_code == 400
+
+
+def test_save_results_refuses_unsafe_domain(tmp_path):
+    from utils.utils import save_results_to_json
+    with pytest.raises(ValueError):
+        save_results_to_json("../escape", {}, output_dir=str(tmp_path / "logs"))
+    assert not (tmp_path / "escape").exists()
+
+
+def test_cors_does_not_allow_credentials(client):
+    r = client.options("/api/modules", headers={"Origin": "https://x.example", "Access-Control-Request-Method": "GET"})
+    assert r.headers.get("access-control-allow-credentials") != "true"

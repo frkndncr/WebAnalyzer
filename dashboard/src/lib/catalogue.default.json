@@ -141,6 +141,13 @@
       "active": false
     },
     {
+      "name": "Frontend Hardening",
+      "description": "SRI, mixed content, insecure forms and tabnabbing on the home page",
+      "group": "security",
+      "weight": "light",
+      "active": false
+    },
+    {
       "name": "TLS Health",
       "description": "Certificate expiry and trust, key strength, legacy protocols",
       "group": "security",
@@ -240,6 +247,7 @@
       "Security.txt",
       "Email Security",
       "DNS Health",
+      "Frontend Hardening",
       "TLS Health",
       "Cookies & CORS",
       "Privacy & Trackers",

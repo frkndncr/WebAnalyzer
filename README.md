@@ -228,7 +228,7 @@ cd dashboard && npm install && npm run lint
 - [Features](docs/Features.md)
 - [Modules](docs/Modules.md)
 - [Advanced Content Scanner deep-dive](docs/detailed-documentation/advanced_content_scanner)
-- [Changelog](CHANGELOG.md) · [Türkçe README](README.TR.MD)
+- [Changelog](CHANGELOG.md) · [Türkçe README](README.TR.md)
 
 ---
 
