@@ -8,6 +8,11 @@
 - The API rate-limit store now evicts idle clients instead of growing without bound.
 
 ### Added
+- **API keys:** set `API_KEYS` to require `X-API-Key` / `Authorization: Bearer` on every `/api/*` route (unset keeps the open default). The dashboard sends `VITE_API_KEY` when built with it.
+- **Scan limits:** `MAX_CONCURRENT_SCANS` (default 3) answers 429 with `Retry-After` when the server is busy, a duplicate scan of the same domain answers 409, finished scans are dropped from memory after an hour, and a crashed scan no longer holds its slot.
+- **`webanalyzer watch`:** re-scans on an interval, stores each run, diffs against the previous one and sends Telegram/Slack/webhook notifications only for new findings (`--notify-min`, `--interval`, `--state`, `--max-runs`).
+- **CSP Analysis** module: `unsafe-inline`/`unsafe-eval`, wildcard and scheme sources, missing `object-src`/`base-uri`/`frame-ancestors`, report-only policies.
+- **Subdomain Certificates** module: expired, expiring or untrusted certificates on subdomains seen in certificate-transparency logs (internal hosts are never contacted).
 - **Frontend Hardening** module: third-party scripts/styles without Subresource Integrity, mixed content, forms posting over HTTP, and `target=_blank` links without `rel=noopener`.
 
 ### Removed

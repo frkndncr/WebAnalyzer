@@ -62,7 +62,12 @@ export async function apiRequest(path, { method = 'GET', body, headers, signal, 
   const options = {
     method,
     signal: combinedSignal,
-    headers: { ...(body != null ? { 'Content-Type': 'application/json' } : {}), ...headers },
+    headers: {
+      ...(body != null ? { 'Content-Type': 'application/json' } : {}),
+      // Only for private deployments: a key bundled into a public build is visible to everyone.
+      ...(import.meta.env.VITE_API_KEY ? { 'X-API-Key': import.meta.env.VITE_API_KEY } : {}),
+      ...headers,
+    },
     ...rest,
   };
   if (body != null) {

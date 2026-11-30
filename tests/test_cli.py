@@ -305,3 +305,36 @@ def test_after_a_timeout_the_process_exits_without_waiting_for_the_worker(monkey
     with pytest.raises(SystemExit):
         cli.entry()
     assert exited == {"code": 0}
+
+
+# ─────────────────────────── watch ───────────────────────────
+
+def test_watch_stores_a_baseline_then_notifies_only_about_new_findings(tmp_path, monkeypatch):
+    from utils import notify
+    sent = []
+    monkeypatch.setattr(notify, "deliver", lambda text: sent.append(text) or 1)
+    monkeypatch.setattr(cli, "_sleep", lambda s: None)
+    state = tmp_path / "state"
+
+    add("Advanced Content Scan", lambda d: {}, active=False)
+    code, out, _ = run(["watch", "example.org", "-m", "Advanced Content Scan", "--state", str(state), "--max-runs", "1", "-q"])
+    assert code == 0 and "baseline stored" in out and not sent
+    assert (state / "latest.json").exists()
+
+    add("Advanced Content Scan", lambda d: HIGH, active=False)
+    code, out, _ = run(["watch", "example.org", "-m", "Advanced Content Scan", "--state", str(state), "--max-runs", "1", "-q"])
+    assert code == 0 and "new" in out
+    assert len(sent) == 1 and "example.org" in sent[0] and "DOM XSS" in sent[0]
+
+    # nothing changed since the last run -> no further notification
+    code, out, _ = run(["watch", "example.org", "-m", "Advanced Content Scan", "--state", str(state), "--max-runs", "1", "-q"])
+    assert code == 0 and len(sent) == 1
+
+
+def test_watch_runs_repeatedly_and_requires_targets(tmp_path, monkeypatch):
+    sleeps = []
+    monkeypatch.setattr(cli, "_sleep", sleeps.append)
+    add("T Quick", lambda d: {"domain": d})
+    code, out, _ = run(["watch", "example.org", "-m", "T Quick", "--state", str(tmp_path), "--max-runs", "2", "--interval", "5", "-q"])
+    assert code == 0 and sleeps == [5.0] and out.count("[") == 2
+    assert run(["watch"])[0] == cli.EXIT_USAGE

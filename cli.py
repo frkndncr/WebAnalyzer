@@ -26,7 +26,7 @@ from utils import formats
 from utils.safety import normalize_target
 from utils.version import VERSION
 
-COMMANDS = {"scan", "modules", "verify", "version", "diff"}
+COMMANDS = {"scan", "modules", "verify", "version", "diff", "watch"}
 FORMATS = ("text", "json", "jsonl", "sarif", "markdown", "html")
 THRESHOLDS = ("none", "info", "low", "medium", "high", "critical")
 NOTICE = "Only scan systems you own or are authorized to test."
@@ -75,7 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog="Run `webanalyzer` with no arguments for the interactive mode.",
     )
     parser.add_argument("--version", action="version", version=f"WebAnalyzer {VERSION}")
-    sub = parser.add_subparsers(dest="command", metavar="{scan,diff,modules,verify,version}")
+    sub = parser.add_subparsers(dest="command", metavar="{scan,diff,watch,modules,verify,version}")
 
     scan = sub.add_parser("scan", help="scan one or more domains", description="Scan domains and report findings. " + NOTICE)
     scan.add_argument("targets", nargs="*", help="domains or URLs; '-' reads them from stdin")
@@ -106,6 +106,23 @@ def build_parser() -> argparse.ArgumentParser:
     diff.add_argument("-f", "--format", choices=("text", "markdown", "json"), default="text")
     diff.add_argument("--fail-on-new", choices=THRESHOLDS, default="none", metavar="LEVEL",
                       help="exit 1 if a NEW finding is at least this severe (default: none)")
+
+    watch = sub.add_parser("watch", help="re-scan on a schedule and notify when new findings appear",
+                           description="Scan repeatedly, compare each run with the previous one and send "
+                                       "Telegram/Slack/webhook notifications (see .env.example) for NEW findings. " + NOTICE)
+    watch.add_argument("targets", nargs="*", help="domains or URLs; '-' reads them from stdin")
+    watch.add_argument("-l", "--list", metavar="FILE", help="file with one domain per line ('#' comments allowed)")
+    watch.add_argument("-m", "--modules", metavar="NAMES", help="comma-separated module names")
+    watch.add_argument("--preset", choices=("quick", "standard", "full"), default="standard")
+    watch.add_argument("--passive", action="store_true", help="never run the intrusive modules")
+    watch.add_argument("--interval", type=float, default=86400.0, metavar="SECONDS", help="time between scans (default: 86400 = daily)")
+    watch.add_argument("--state", metavar="DIR", default="watch-state", help="where results are kept between runs (default: ./watch-state)")
+    watch.add_argument("--max-runs", type=int, default=0, metavar="N", help="stop after N scans (default: 0 = run until interrupted)")
+    watch.add_argument("--notify-min", choices=THRESHOLDS, default="low", metavar="LEVEL",
+                       help="only notify about new findings at least this severe (default: low)")
+    watch.add_argument("--timeout", type=float, default=120.0, metavar="SECONDS", help="per-module time limit (default: 120)")
+    watch.add_argument("-c", "--concurrency", type=int, default=1, metavar="N")
+    watch.add_argument("-q", "--quiet", action="store_true")
 
     mods = sub.add_parser("modules", help="list the available modules")
     mods.add_argument("--json", action="store_true", help="machine-readable output")
@@ -324,6 +341,68 @@ def cmd_diff(args, out, err) -> int:
     return EXIT_FINDINGS if changes.exceeds_new(old, new, args.fail_on_new) else EXIT_OK
 
 
+def _watch_message(domain_changes: dict, minimum: str) -> Optional[str]:
+    """Text for the notification about new findings of at least ``minimum`` severity, or None."""
+    from utils.result_analysis import severity_rank
+    lines = []
+    for domain, entry in domain_changes["targets"].items():
+        fresh = [f for f in entry["new"] if severity_rank(f["severity"]) <= severity_rank(minimum)]
+        if not fresh:
+            continue
+        lines.append(f"{domain}: {len(fresh)} new finding(s)")
+        lines += [f"  + {f['severity'].upper()} {f['title']} ({f['module']})" for f in fresh[:10]]
+        if len(fresh) > 10:
+            lines.append(f"  ... and {len(fresh) - 10} more")
+    return ("WebAnalyzer watch - new findings\n" + "\n".join(lines)) if lines else None
+
+
+_sleep = time.sleep
+
+
+def cmd_watch(args, out, err, stdin) -> int:
+    from utils import diff as changes, notify
+    registry = _load_modules()
+    targets = _collect_targets(args, stdin)
+    if not targets:
+        print("error: no targets - pass domains, '-' for stdin, or --list FILE", file=err)
+        return EXIT_USAGE
+    names = _select_modules(args, registry, err)
+    if names is None:
+        return EXIT_USAGE
+    os.makedirs(args.state, exist_ok=True)
+    latest = os.path.join(args.state, "latest.json")
+    runs = 0
+    try:
+        while True:
+            runs += 1
+            scans = asyncio.run(_scan_all(targets, names, args, err))
+            doc = formats.build_document(scans, include_results=True)
+            previous = None
+            if os.path.exists(latest):
+                previous = _load_document(latest, err)
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            for path in (os.path.join(args.state, f"scan-{stamp}.json"), latest):
+                with open(path, "w", encoding="utf-8", newline="\n") as handle:
+                    json.dump(doc, handle, indent=2, ensure_ascii=False)
+            if previous is None:
+                print(f"[{stamp}] baseline stored in {args.state} ({len(targets)} target(s))", file=out)
+            else:
+                result = changes.diff_documents(previous, doc)
+                message = _watch_message(result, args.notify_min)
+                s = result["summary"]
+                print(f"[{stamp}] {s['new']} new, {s['resolved']} resolved, {s['unchanged']} unchanged", file=out)
+                if message:
+                    sent = notify.deliver(message)
+                    if not args.quiet:
+                        print(f"notified on {sent} channel(s)" if sent else "no notification channel configured (see .env.example)", file=err)
+            out.flush()
+            if args.max_runs and runs >= args.max_runs:
+                return EXIT_OK
+            _sleep(max(1.0, args.interval))
+    except KeyboardInterrupt:
+        return EXIT_OK
+
+
 def main(argv=None, stdout=None, stderr=None, stdin=None) -> int:
     out, err, stdin = stdout or sys.stdout, stderr or sys.stderr, stdin or sys.stdin
     parser = build_parser()
@@ -335,6 +414,8 @@ def main(argv=None, stdout=None, stderr=None, stdin=None) -> int:
         return cmd_scan(args, out, err, stdin)
     if args.command == "diff":
         return cmd_diff(args, out, err)
+    if args.command == "watch":
+        return cmd_watch(args, out, err, stdin)
     if args.command == "modules":
         return cmd_modules(args, out, err)
     if args.command == "verify":

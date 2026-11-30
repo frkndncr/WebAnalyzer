@@ -137,6 +137,7 @@ webanalyzer scan example.com --passive -f html -o report.html --client "Acme Cor
 # only alert on what is new since the last scan
 webanalyzer scan example.com -f json -o today.json --baseline last.json --fail-on high
 webanalyzer diff last.json today.json -f markdown
+webanalyzer watch example.com --passive --interval 86400   # re-scan daily, notify (Slack/Telegram/webhook) on NEW findings only
 ```
 
 Output as `text`, `json`, `jsonl`, **SARIF** (GitHub Code Scanning), `markdown` or a printable `html` report; exit code `1` when a finding reaches `--fail-on`, so a scan can gate a pipeline. There is also a [**GitHub Action**](https://github.com/marketplace/actions/webanalyzer-security-scan):

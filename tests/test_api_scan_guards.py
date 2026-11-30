@@ -337,3 +337,42 @@ def test_save_results_refuses_unsafe_domain(tmp_path):
 def test_cors_does_not_allow_credentials(client):
     r = client.options("/api/modules", headers={"Origin": "https://x.example", "Access-Control-Request-Method": "GET"})
     assert r.headers.get("access-control-allow-credentials") != "true"
+
+
+# --- API keys and scan capacity --------------------------------------------
+
+def test_api_is_open_without_api_keys(client, monkeypatch):
+    monkeypatch.delenv("API_KEYS", raising=False)
+    assert client.get("/api/modules").status_code == 200
+
+
+def test_api_keys_protect_api_routes(client, monkeypatch):
+    monkeypatch.setenv("API_KEYS", "secret-one, secret-two")
+    assert client.get("/api/modules").status_code == 401
+    assert client.get("/api/modules", headers={"X-API-Key": "nope"}).status_code == 401
+    assert client.get("/api/modules", headers={"X-API-Key": "secret-two"}).status_code == 200
+    assert client.get("/api/modules", headers={"Authorization": "Bearer secret-one"}).status_code == 200
+    # the landing route and CORS preflight stay open
+    assert client.get("/").status_code == 200
+    pre = client.options("/api/modules", headers={"Origin": "https://x.example", "Access-Control-Request-Method": "GET"})
+    assert pre.status_code == 200
+
+
+def test_scan_capacity_and_duplicates(client, monkeypatch):
+    monkeypatch.setenv("MAX_CONCURRENT_SCANS", "1")
+    ok = client.post("/api/scan", json={"domain": PUBLIC, "modules": ["DNS Records"]})
+    assert ok.status_code == 200          # the spy runner never finishes it, so it stays "running"
+    dup = client.post("/api/scan", json={"domain": PUBLIC, "modules": ["DNS Records"]})
+    assert dup.status_code == 409
+    other = client.post("/api/scan", json={"domain": "example.net", "modules": ["DNS Records"]})
+    assert other.status_code == 429 and "Retry-After" in other.headers
+
+
+def test_finished_scans_are_pruned():
+    api.ACTIVE_SCANS.clear()
+    api.ACTIVE_SCANS["old.example"] = {"current_module": "Finished", "finished_at": 0}
+    api.ACTIVE_SCANS["new.example"] = {"current_module": "Finished", "finished_at": 10_000}
+    api.ACTIVE_SCANS["busy.example"] = {"current_module": "DNS Records"}
+    api.prune_finished_scans(now=10_000 + 60)
+    assert set(api.ACTIVE_SCANS) == {"new.example", "busy.example"}
+    api.ACTIVE_SCANS.clear()
