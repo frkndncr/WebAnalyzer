@@ -4,7 +4,7 @@
 
 ### The open-source reconnaissance dashboard
 
-**Run 28 recon & security modules against a domain from one interface — then turn the results into a shareable report.**
+**Run 31 recon & security modules against a domain from one interface — then turn the results into a shareable report.**
 
 WebAnalyzer bridges passive OSINT enumeration and active vulnerability assessment, wraps it in a real dashboard, and gives you an executive report at the end. Built for penetration testers, bug bounty hunters, and security researchers.
 
@@ -74,6 +74,8 @@ cd dashboard && npm install && npm run dev   # http://localhost:5173
 
 The database is optional for single scans (results also persist to `logs/<domain>/results.json`). To enable durable storage, set `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` — the schema auto-initializes on first connect.
 
+> **Running it on a server?** Set `API_KEYS` to require an API key on every `/api/*` call, `CORS_ORIGINS` to the dashboard's origin and `MAX_CONCURRENT_SCANS` to what the machine can handle (see [`.env.example`](.env.example)).
+>
 > **Hosting a public instance?** Set `DEMO_MODE=true` to rate-limit scan requests per client and refuse internal/private/reserved targets (SSRF protection). It's off by default so self-hosted users can scan their own infrastructure. See [`.env.example`](.env.example).
 >
 > In demo mode the **intrusive modules** (Nmap, active content testing, subdomain-takeover and origin probing, exposed-file, cloud-bucket and zone-transfer checks) only run on domains whose owner has proven control by publishing a DNS TXT record (`_webanalyzer.<domain>`, shown by the dashboard or `GET /api/verify/<domain>`). Passive modules (WHOIS, DNS, headers, certificates, archive lookups, ...) stay open to everyone, so a public instance can't be used to port-scan or attack third parties.
@@ -118,6 +120,9 @@ The database is optional for single scans (results also persist to `logs/<domain
 | **Exposed Files** | `.git`, `.env`, backups, phpinfo, actuator, debug consoles | 🔴 |
 | **Cloud Storage** | Publicly listable S3 / GCS buckets named after the domain | 🔴 |
 | **DNS Zone Transfer** | Open AXFR on the domain's nameservers | 🔴 |
+| **CSP Analysis** | Whether the Content-Security-Policy really blocks script injection | 🟢 |
+| **Frontend Hardening** | Third-party scripts without SRI, mixed content, forms over HTTP, tabnabbing | 🟢 |
+| **Subdomain Certificates** | Expired / expiring / untrusted certificates on subdomains from CT logs | 🟡 |
 
 Plus an **Attack Path Planner** that chains findings into a logical exploit roadmap. See [`docs/Modules.md`](docs/Modules.md) for details.
 
@@ -167,6 +172,8 @@ python bulk_scan.py --stats 1                                           # monito
 
 - **Origin IP unmasking** — historical DNS records, subdomain leakage, and SSL SAN validation to find the real IP behind CloudFlare.
 - **Secrets & JS analysis** — Shannon-entropy secret hunting with a 40+ pattern registry, plus taint tracking of `location.search`/`.hash` → `innerHTML`/`eval` DOM-XSS flows.
+- **Findings you can act on** — every finding says what it means, how bad it really is (no "critical" for a missing header), how to fix it with an example, and where. Secrets are always masked.
+- **Continuous monitoring** — `webanalyzer watch` re-scans on a schedule and notifies Slack/Telegram/webhooks only about *new* findings.
 - **Heuristic API detection** — distinguishes real JSON/XML endpoints from HTML-in-404 noise via headers, server stack and response structure.
 - **Evasion** — session/user-agent rotation, adaptive HTTP 429 backoff, and WAF-aware pacing. See [`docs/Features.md`](docs/Features.md).
 
@@ -183,7 +190,7 @@ graph LR
     API[FastAPI backend - api.py]
     ENG[Module engine + bulk processor]
     DB[(MySQL)]
-    MODS[28 analysis modules]
+    MODS[31 analysis modules]
 
     CLI --> ENG
     UI --> API --> ENG --> MODS
