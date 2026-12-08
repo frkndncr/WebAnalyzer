@@ -1359,7 +1359,15 @@ class BugBountyScanner:
         payloads = self.payloads.get('ssrf')
         
         params = ['url', 'uri', 'path', 'dest', 'redirect']
-        
+
+        # What the endpoint says on its own: an indicator found here proves nothing about SSRF.
+        baseline = ''
+        try:
+            async with self.session.get(endpoint, timeout=8) as base_resp:
+                baseline = await base_resp.text()
+        except Exception:
+            pass
+
         for param in params[:3]:
             for payload in payloads[:3]:
                 test_url = f"{endpoint}?{param}={quote(payload)}"
@@ -1368,12 +1376,17 @@ class BugBountyScanner:
                     async with self.session.get(test_url, timeout=8) as response:
                         if response.status == 200:
                             content = await response.text()
+
+                            # A page that merely echoes the payload back ("you requested http://localhost/")
+                            # is reflection, not a server-side fetch.
+                            for echoed in (payload, quote(payload), quote(payload, safe='')):
+                                content = content.replace(echoed, '')
                             
                             # Check for internal data
                             indicators = ['root:', 'daemon:', 'localhost', 'metadata']
                             
                             for indicator in indicators:
-                                if indicator in content:
+                                if indicator in content and indicator not in baseline:
                                     findings.append({
                                         'type': 'SSRF',
                                         'endpoint': endpoint,
