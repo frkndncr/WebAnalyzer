@@ -5,6 +5,7 @@
  * findings.test.js.
  */
 import { severityClass, extractScore } from './analysis';
+import HEADER_ADVICE from './headerAdvice.json';
 
 export const SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'];
 
@@ -43,7 +44,15 @@ const DEDICATED = new Set([
   'Phishing Domain Protection', 'Web Archive Spy', 'CloudFlare Bypass',
 ]);
 
-const HEADER_SEVERITY = { critical: 'critical', high: 'high', medium: 'medium' };
+const HEADER_SEVERITY = { critical: 'critical', high: 'high', medium: 'medium', low: 'low' };
+
+/** The URL Security Analysis looked at, so a finding can say where it applies (mirrors _site_url in result_analysis.py). */
+function siteUrl(sec) {
+  const domain = sec.domain;
+  if (typeof domain !== 'string' || !domain) return '';
+  if (domain.includes('://')) return domain;
+  return `${sec.https_available === false ? 'http' : 'https'}://${domain}`;
+}
 
 const TAKEOVER_BY_CONFIDENCE = { high: 'high', medium: 'medium', low: 'low' };
 
@@ -60,33 +69,35 @@ function securityFindings(sec) {
   if (isObj(headers)) {
     for (const [name, h] of Object.entries(headers)) {
       if (isObj(h) && h.present === false) {
+        const advice = HEADER_ADVICE[name];
         const level = String(h.importance || h.security_level || '').toLowerCase();
         out.push(make(M, {}, {
-          severity: HEADER_SEVERITY[level] || 'low',
+          severity: advice ? advice.severity : (HEADER_SEVERITY[level] || 'low'),
           title: `Missing security header: ${name}`,
-          description: `The ${name} response header is not set.`,
-          recommendation: `Add the ${name} header to your server responses.`,
+          description: advice ? advice.meaning : `The ${name} response header is not set.`,
+          recommendation: advice ? `${advice.fix}\nExample: ${advice.example}` : `Add the ${name} header to your server responses.`,
+          location: siteUrl(sec),
         }));
       }
     }
   }
 
   for (const note of list(sec.server_information?.information_disclosure)) {
-    out.push(make(M, {}, { severity: 'low', title: 'Information disclosure', description: text(note) }));
+    out.push(make(M, {}, { severity: 'low', title: 'Information disclosure', description: text(note), location: siteUrl(sec) }));
   }
   for (const m of list(sec.http_methods?.dangerous_methods)) {
     out.push(make(M, {}, {
-      severity: 'high', title: `Dangerous HTTP method enabled: ${text(m)}`,
+      severity: 'high', title: `Dangerous HTTP method enabled: ${text(m)}`, location: siteUrl(sec),
       recommendation: 'Disable HTTP methods that are not required.',
     }));
   }
   for (const issue of list(sec.cors_policy?.issues)) {
     const msg = isObj(issue) ? (issue.issue || issue.description || text(issue)) : text(issue);
-    out.push(make(M, {}, { severity: 'medium', title: 'CORS misconfiguration', description: msg }));
+    out.push(make(M, {}, { severity: 'medium', title: 'CORS misconfiguration', description: msg, location: siteUrl(sec) }));
   }
   if (sec.ssl_analysis?.ssl_available === false) {
     out.push(make(M, {}, {
-      severity: 'high', title: 'TLS is not available',
+      severity: 'high', title: 'TLS is not available', location: siteUrl(sec),
       description: 'The target does not serve a valid HTTPS/TLS endpoint.',
       recommendation: 'Enable HTTPS with a valid certificate.',
     }));
@@ -376,7 +387,7 @@ export function findingsToText(domain, groups) {
     const first = g.items[0];
     if (first.description) lines.push(`  ${first.description}`);
     for (const it of g.items.slice(0, 10)) if (it.location) lines.push(`  - ${it.location}`);
-    if (first.recommendation) lines.push(`  Fix: ${first.recommendation}`);
+    if (first.recommendation) lines.push(`  Fix: ${first.recommendation.split('\n').join('\n  ')}`);
     lines.push('');
   }
   return lines.join('\n').trim();

@@ -10,7 +10,7 @@ RESULTS = {
     "Security Analysis": {
         "security_score": {"overall_score": 54, "grade": "F"},
         "security_headers": {"headers": {
-            "Strict-Transport-Security": {"present": False, "importance": "Critical"},
+            "X-Custom-Guard": {"present": False, "importance": "Critical"},
         }},
         "vulnerability_scan": {"vulnerabilities": [
             {"type": "Open Redirect", "severity": "Medium", "description": "Redirects | anywhere", "recommendation": "Validate targets"},
@@ -126,7 +126,7 @@ def test_rules_carry_the_numeric_security_severity_github_uses_to_rank_alerts(do
     rules = {r["id"]: r for r in f.to_sarif(doc)["runs"][0]["tool"]["driver"]["rules"]}
     xss = rules["WA/advanced-content-scan/dom-xss"]
     assert xss["properties"]["security-severity"] == "8.0" and xss["defaultConfiguration"]["level"] == "error"
-    hsts = rules["WA/security-analysis/missing-security-header-strict-transport-security"]
+    hsts = rules["WA/security-analysis/missing-security-header-x-custom-guard"]
     assert hsts["properties"]["security-severity"] == "9.5"
     redirect = rules["WA/security-analysis/open-redirect"]
     assert redirect["defaultConfiguration"]["level"] == "warning"
@@ -146,7 +146,7 @@ def test_a_finding_with_a_url_and_line_gets_a_region(doc):
 
 def test_a_finding_without_a_location_falls_back_to_the_domain(doc):
     results = f.to_sarif(doc)["runs"][0]["results"]
-    hsts = next(r for r in results if "strict-transport" in r["ruleId"])
+    hsts = next(r for r in results if "x-custom-guard" in r["ruleId"])
     assert hsts["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == "https://x.org"
     assert "region" not in hsts["locations"][0]["physicalLocation"]
 

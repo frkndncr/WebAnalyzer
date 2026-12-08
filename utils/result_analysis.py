@@ -8,6 +8,7 @@ endpoints.
 """
 from typing import Optional, Tuple
 
+from utils.header_advice import missing_header_finding
 from utils.safety import normalize_target
 
 # Severity buckets tracked by the vulnerability aggregator.
@@ -129,6 +130,15 @@ def _as_list(value):
     return value if isinstance(value, list) else []
 
 
+def _site_url(sec):
+    """The URL the Security Analysis module looked at, so a finding can say where it applies."""
+    domain = sec.get("domain")
+    if not isinstance(domain, str) or not domain:
+        return ""
+    scheme = "https" if sec.get("https_available") is not False else "http"
+    return domain if "://" in domain else f"{scheme}://{domain}"
+
+
 def _security_findings(sec):
     module = "Security Analysis"
     scan = sec.get("vulnerability_scan")
@@ -143,28 +153,27 @@ def _security_findings(sec):
     if isinstance(headers, dict):
         for name, h in headers.items():
             if isinstance(h, dict) and h.get("present") is False:
-                level = str(h.get("importance") or h.get("security_level") or "").lower()
-                yield _synth(
-                    f"Missing security header: {name}", _HEADER_LEVEL.get(level, "low"),
-                    f"The {name} response header is not set.",
-                ), module, None
+                finding = missing_header_finding(
+                    name, h.get("importance") or h.get("security_level") or "", _site_url(sec))
+                yield _synth(finding["title"], finding["severity"], finding["description"],
+                             recommendation=finding["recommendation"], location=finding["location"]), module, None
 
     server = sec.get("server_information")
     for note in _as_list(server.get("information_disclosure") if isinstance(server, dict) else None):
-        yield _synth("Information disclosure", "low", str(note)), module, None
+        yield _synth("Information disclosure", "low", str(note), location=_site_url(sec)), module, None
 
     methods = sec.get("http_methods")
     for m in _as_list(methods.get("dangerous_methods") if isinstance(methods, dict) else None):
-        yield _synth(f"Dangerous HTTP method enabled: {m}", "high"), module, None
+        yield _synth(f"Dangerous HTTP method enabled: {m}", "high", location=_site_url(sec)), module, None
 
     cors = sec.get("cors_policy")
     for issue in _as_list(cors.get("issues") if isinstance(cors, dict) else None):
         text = (issue.get("issue") or issue.get("description") or str(issue)) if isinstance(issue, dict) else str(issue)
-        yield _synth("CORS misconfiguration", "medium", text), module, None
+        yield _synth("CORS misconfiguration", "medium", text, location=_site_url(sec)), module, None
 
     ssl = sec.get("ssl_analysis")
     if isinstance(ssl, dict) and ssl.get("ssl_available") is False:
-        yield _synth("TLS is not available", "high", "The target does not serve a valid HTTPS/TLS endpoint."), module, None
+        yield _synth("TLS is not available", "high", "The target does not serve a valid HTTPS/TLS endpoint.", location=_site_url(sec)), module, None
 
 
 def iter_findings(res):

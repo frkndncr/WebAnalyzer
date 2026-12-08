@@ -15,7 +15,7 @@ from utils.result_analysis import (
 RESULTS = {
     "Security Analysis": {
         "security_headers": {"headers": {
-            "Strict-Transport-Security": {"present": False, "importance": "Critical"},
+            "X-Custom-Guard": {"present": False, "importance": "Critical"},
             "X-Frame-Options": {"present": False, "importance": "High"},
         }},
         "vulnerability_scan": {"vulnerabilities": [
@@ -65,8 +65,14 @@ def test_untyped_entries_get_a_sensible_title_and_default_severity():
 
 
 def test_missing_header_findings_carry_a_description():
-    hsts = next(f for f in list_findings(RESULTS) if "Strict-Transport-Security" in f["title"])
-    assert hsts["severity"] == "critical" and "not set" in hsts["description"]
+    custom = next(f for f in list_findings(RESULTS) if "X-Custom-Guard" in f["title"])
+    assert custom["severity"] == "critical" and "not set" in custom["description"]
+
+
+def test_known_headers_get_calibrated_severity_and_concrete_advice():
+    xfo = next(f for f in list_findings(RESULTS) if "X-Frame-Options" in f["title"])
+    assert xfo["severity"] == "low" and "clickjacking" in xfo["description"]
+    assert "Example: X-Frame-Options: SAMEORIGIN" in xfo["recommendation"]
 
 
 def test_empty_and_malformed_input():

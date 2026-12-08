@@ -8,7 +8,7 @@ const sample = {
   'Security Analysis': {
     security_score: { overall_score: 54, grade: 'F', score_breakdown: { security_headers: 0, ssl_tls: 100, waf_protection: 60, vulnerabilities: 100 } },
     security_headers: { headers: {
-      'Strict-Transport-Security': { present: false, importance: 'Critical' },
+      'X-Custom-Guard': { present: false, importance: 'Critical' },
       'X-Frame-Options': { present: false, importance: 'High' },
       'X-Content-Type-Options': { present: true, importance: 'Medium' },
     } },
@@ -48,7 +48,7 @@ describe('extractFindings', () => {
   it('collects findings from every module', () => {
     expect(titles).toContain('Open Redirect');
     expect(titles).toContain('DOM XSS');
-    expect(titles).toContain('Missing security header: Strict-Transport-Security');
+    expect(titles).toContain('Missing security header: X-Custom-Guard');
     expect(titles).toContain('Dangerous HTTP method enabled: TRACE');
     expect(titles).toContain('CORS misconfiguration');
     expect(titles).toContain('Look-alike domain: x-c0m.com');
@@ -59,9 +59,20 @@ describe('extractFindings', () => {
     expect(titles.join('|')).not.toContain('X-Content-Type-Options');
   });
 
-  it('maps header importance to severity', () => {
-    expect(findings.find((f) => f.title.includes('Strict-Transport')).severity).toBe('critical');
-    expect(findings.find((f) => f.title.includes('X-Frame')).severity).toBe('high');
+  it('maps the importance of an unknown header to severity', () => {
+    expect(findings.find((f) => f.title.includes('X-Custom-Guard')).severity).toBe('critical');
+  });
+
+  it('calibrates known headers and gives concrete advice and a location', () => {
+    const xfo = findings.find((f) => f.title.includes('X-Frame'));
+    expect(xfo.severity).toBe('low');
+    expect(xfo.description).toContain('clickjacking');
+    expect(xfo.recommendation).toContain('Example: X-Frame-Options: SAMEORIGIN');
+    const csp = extractFindings({ 'Security Analysis': { domain: 'x.com', security_headers: { headers: {
+      'Content-Security-Policy': { present: false, importance: 'Critical' } } } } })[0];
+    expect(csp.severity).toBe('medium');
+    expect(csp.location).toBe('https://x.com');
+    expect(csp.recommendation).toContain('Report-Only');
   });
 
   it('keeps location, evidence and recommendation', () => {
@@ -199,7 +210,7 @@ describe('findingsToText', () => {
     const groups = groupFindings(extractFindings(sample));
     const out = findingsToText('x.com', groups);
     expect(out.startsWith('Findings for x.com')).toBe(true);
-    expect(out).toContain('[CRITICAL] Missing security header: Strict-Transport-Security');
+    expect(out).toContain('[CRITICAL] Missing security header: X-Custom-Guard');
     expect(out).toContain('DOM XSS (Advanced Content Scan) x2');
     expect(out).toContain('- https://x.com/a.js:2');
   });
