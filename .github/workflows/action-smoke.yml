@@ -73,7 +73,8 @@ jobs:
         with:
           target: example.com
           modules: Security Analysis
-          fail-on: high
+          # example.com sends no CSP/HSTS: medium findings since 3.10 (they were wrongly "critical" before)
+          fail-on: medium
 
       - name: Confirm the gate fired
         env:

@@ -18,6 +18,14 @@ PUBLIC = "example.org"
 READ_ENDPOINTS = ["/api/network-map/{d}", "/api/threat-intel/{d}"]
 
 
+@pytest.fixture(autouse=True)
+def fresh_rate_limit():
+    """The API's global per-IP limiter (60/min) is shared by every TestClient call in this file."""
+    api.RATE_LIMIT_STORE.clear()
+    yield
+    api.RATE_LIMIT_STORE.clear()
+
+
 @pytest.fixture
 def client(monkeypatch):
     """A client with the scan runner replaced by a spy and no stored results."""
@@ -32,6 +40,7 @@ def client(monkeypatch):
     monkeypatch.setattr(api, "load_results_from_file_or_db", lambda d: None)
     monkeypatch.setattr(api, "_SCAN_RATE_LIMITER", RateLimiter(max_requests=100, window_seconds=60))
     api.ACTIVE_SCANS.clear()
+    api.RATE_LIMIT_STORE.clear()            # the global per-IP limiter would otherwise carry over between tests
     c = TestClient(api.app)
     c.started = started
     c.runs = runs
