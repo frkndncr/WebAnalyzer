@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [3.10.0] - 2026-12-08
 
 ### Security
 - **Path traversal fixed:** a scan target such as `../../x` was used as a directory name under `logs/`. Scan bodies are now validated as plain hostnames/IPs, path-parameter endpoints return 400 for anything else, and `save_results_to_json` refuses unsafe names.
@@ -17,6 +17,7 @@
 - Advanced Content Scanner: the code context stored with a secret finding contained the raw key (and neighbouring keys). All secrets are now masked there.
 
 ### Tests
+- The Advanced Content Scanner's patterns, taint tracker, WAF detector and finding records now live in `modules/acs/` (the scanner file went from 2,570 to 1,900 lines); imports from `modules.advanced_content_scanner` keep working.
 - Characterization tests for the three largest modules (Advanced Content Scanner, API security scanner, Web Technologies) so they can be split into smaller files without changing behaviour.
 
 ### Added

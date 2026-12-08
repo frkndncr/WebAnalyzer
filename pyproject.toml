@@ -58,7 +58,7 @@ webanalyzer = "cli:entry"
 version = { attr = "utils.version.VERSION" }
 
 [tool.setuptools]
-packages = ["bulk", "modules", "modules.plugins", "database", "utils"]
+packages = ["bulk", "modules", "modules.acs", "modules.plugins", "database", "utils"]
 py-modules = ["main", "cli", "config", "api", "bulk_scan", "monitor", "check_progress", "domains-check"]
 
 [tool.setuptools.package-data]
