@@ -82,6 +82,11 @@ except ImportError:
         js_pattern_severity, is_vendor_script, assess_exposure,
     )
 
+try:
+    from utils.header_advice import HEADER_ADVICE
+except ImportError:          # run as a bare script: keep the built-in severities and recommendations
+    HEADER_ADVICE = {}
+
 # ═══════════════════════════════════════════════════════════════════════════
 #  DATA CLASSES
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1279,12 +1284,14 @@ class AdvancedContentScanner:
             try: ok = cfg["check"](val)
             except Exception: ok = False
             if not ok:
+                advice = HEADER_ADVICE.get(hdr)      # calibrated severity and concrete advice (utils/header_advice.py)
                 f = SecurityHeaderFinding(
                     id=self._next_id("security_headers"),
                     type="Missing/Weak Security Header",
                     source_url=url, header_name=hdr,
                     header_value=val or "(not present)",
-                    severity=cfg["severity"], recommendation=cfg["rec"],
+                    severity=advice["severity"].capitalize() if advice else cfg["severity"],
+                    recommendation=f"{advice['fix']} Example: {advice['example']}" if advice else cfg["rec"],
                 )
                 self._add_finding("security_headers", f)
 
@@ -1471,6 +1478,8 @@ class AdvancedContentScanner:
                 ctx_e = min(len(content), m.end() + 130)
                 ctx   = content[ctx_s:ctx_e].replace("\n", " ").strip()
                 if self._fp_context(ctx): continue
+                # The finding keeps the surrounding code for triage, but never a secret (this one or a neighbour).
+                ctx = self._redact_secrets(ctx.replace(raw, self._mask(raw)))
                 line_no = content[: m.start()].count("\n") + 1
                 confidence = "HIGH" if entr >= min_entr + 1.0 else "MEDIUM"
                 f = SecretFinding(
@@ -1485,6 +1494,17 @@ class AdvancedContentScanner:
                 if self._is_new(f.hash):
                     self._add_finding("secrets", asdict(f))
                     self.logger.warning(f"[SECRET] {sev} — {name} @ {source_url}:{line_no} (H={entr:.2f})")
+
+    def _redact_secrets(self, text: str) -> str:
+        """Mask anything in ``text`` that matches a specific (non-generic) secret pattern."""
+        for name, cfg in self.patterns.SECRETS.items():
+            if "Generic" in name:
+                continue
+            try:
+                text = re.sub(cfg["pattern"], lambda m: self._mask(m.group(0)), text, flags=re.IGNORECASE | re.MULTILINE)
+            except re.error:
+                continue
+        return text
 
     # ──────────────────────────────────────────────────────────────────────
     # L1 — API ENDPOINT EXTRACTION
