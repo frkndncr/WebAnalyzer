@@ -7,6 +7,8 @@ import socket
 from bs4 import BeautifulSoup
 from urllib.parse import urlparse, urljoin
 from typing import Dict, List, Optional
+
+from utils.header_advice import HEADER_ADVICE
 import warnings
 warnings.filterwarnings('ignore', message='Unverified HTTPS request')
 
@@ -263,21 +265,32 @@ def detect_css_frameworks(html: str, soup: BeautifulSoup) -> List[str]:
     links = soup.find_all('link', {'rel': 'stylesheet'})
     css_content = ' '.join([tag.get('href', '') for tag in links]).lower()
     
-    html_classes = ' '.join([' '.join(tag.get('class', [])) for tag in soup.find_all() if tag.get('class')])
-    
-    css_frameworks = {
-        'Bootstrap': ['bootstrap', 'btn-', 'container-', 'row', 'col-'],
-        'Tailwind CSS': ['tailwind', 'bg-', 'text-', 'p-', 'm-', 'w-', 'h-'],
-        'Bulma': ['bulma', 'is-', 'has-'],
-        'Foundation': ['foundation', 'grid-'],
-        'Semantic UI': ['semantic-ui', 'ui '],
-        'Materialize': ['materialize'],
-        'UIKit': ['uikit'],
-        'Pure CSS': ['pure-css', 'pure-'],
+    class_tokens = set()
+    for tag in soup.find_all(class_=True):
+        class_tokens.update(c.lower() for c in tag.get('class', []))
+
+    # Classes are matched as whole tokens, never as substrings: "arrow" used to look like Bootstrap's
+    # "row", "wp-block" like Tailwind's "p-" and WordPress's "has-text-align" like Bulma.
+    def starts(prefix):
+        return any(c.startswith(prefix) for c in class_tokens)
+
+    tailwind_utility = re.compile(r'^(?:p[xytrbl]?|m[xytrbl]?|w|h|gap|space-[xy]|text|bg|rounded|items|justify)-[\w./\[\]#%-]+$')
+    tailwind_hits = {c for c in class_tokens if tailwind_utility.match(c)}
+
+    detectors = {
+        'Bootstrap': lambda: 'bootstrap' in css_content or ('row' in class_tokens and starts('col-')),
+        # Tailwind rarely names itself: several distinct utility classes are needed (a lone "p-4" is not enough).
+        'Tailwind CSS': lambda: 'tailwind' in css_content or len(tailwind_hits) >= 4,
+        'Bulma': lambda: 'bulma' in css_content or {'columns', 'column'} <= class_tokens,
+        'Foundation': lambda: 'foundation' in css_content or {'grid-x', 'cell'} <= class_tokens,
+        'Semantic UI': lambda: 'semantic' in css_content or ('ui' in class_tokens and bool(class_tokens & {'segment', 'button', 'menu', 'card', 'grid'})),
+        'Materialize': lambda: 'materialize' in css_content,
+        'UIKit': lambda: 'uikit' in css_content or starts('uk-'),
+        'Pure CSS': lambda: 'pure-min' in css_content or 'pure-css' in css_content or 'pure-g' in class_tokens or starts('pure-u-'),
     }
-    
-    for framework, patterns in css_frameworks.items():
-        if any(pattern in css_content or pattern in html_classes for pattern in patterns):
+
+    for framework, detected in detectors.items():
+        if detected():
             frameworks.append(framework)
     
     return frameworks if frameworks else ["Not Detected"]
@@ -449,7 +462,6 @@ def detect_security_vulnerabilities(html: str, headers: Dict, soup: BeautifulSou
         'X-Frame-Options': 'Clickjacking Protection Missing',
         'X-Content-Type-Options': 'MIME Sniffing Protection Missing',
         'Strict-Transport-Security': 'HSTS Missing - MITM Risk',
-        'X-XSS-Protection': 'XSS Protection Header Missing'
     }
     
     for header, risk in required_headers.items():
@@ -458,7 +470,16 @@ def detect_security_vulnerabilities(html: str, headers: Dict, soup: BeautifulSou
     
     # Güvensiz uygulamalar
     html_lower = html.lower()
-    if 'http://' in html_lower and 'https://' in html_lower:
+    # Mixed content = a sub-resource (script, stylesheet, image, frame, media) requested over plain http.
+    # A bare "http://" in the markup is usually an XML namespace (w3.org) or an ordinary <a href>.
+    insecure_resources = [
+        ref for tag, attr in (('script', 'src'), ('img', 'src'), ('iframe', 'src'), ('link', 'href'),
+                              ('audio', 'src'), ('video', 'src'), ('source', 'src'), ('embed', 'src'))
+        for el in soup.find_all(tag)
+        for ref in [str(el.get(attr) or '')]
+        if ref.lower().startswith('http://') and not (tag == 'link' and 'stylesheet' not in ' '.join(el.get('rel') or []).lower())
+    ]
+    if insecure_resources:
         vulnerabilities["insecure_practices"].append("Mixed Content - HTTP resources on HTTPS page")
     
     if soup.find('input', {'type': 'password'}) and not headers.get('Strict-Transport-Security'):
@@ -466,11 +487,11 @@ def detect_security_vulnerabilities(html: str, headers: Dict, soup: BeautifulSou
     
     # Açığa çıkan bilgiler
     debug_patterns = [
-        (r'debug.*true', "Debug mode enabled"),
-        (r'error.*trace', "Error traces exposed"),
-        (r'stack.*trace', "Stack traces visible"),
-        (r'sql.*error', "SQL errors exposed"),
-        (r'exception.*details', "Exception details visible")
+        (r'\bdebug\s*[:=]\s*(?:true|1)\b', "Debug mode enabled"),
+        (r'\berror[_ ]trace\b', "Error traces exposed"),
+        (r'stack\s*trace:|traceback \(most recent call last\)|\bat [\w.$]+\([\w.]+\.java:\d+\)', "Stack traces visible"),
+        (r'you have an error in your sql syntax|sqlstate\[|ora-\d{5}|pg::syntaxerror|unclosed quotation mark', "SQL errors exposed"),
+        (r'exception details?:', "Exception details visible")
     ]
     
     for pattern, description in debug_patterns:
@@ -1398,12 +1419,17 @@ def calculate_security_score(analysis: Dict) -> Dict:
     
     # Security Headers kontrolü
     security_headers = analysis.get("Security Headers", {})
-    missing_headers = sum(1 for header_info in security_headers.values() 
-                         if isinstance(header_info, dict) and not header_info.get('present', False))
-    score -= missing_headers * 8
-    
-    if missing_headers > 0:
-        issues.append(f"{missing_headers} critical security headers missing")
+    # Weigh each missing header by how much it matters (utils/header_advice.py): a missing CSP or HSTS costs
+    # more than Referrer-Policy, and the deprecated X-XSS-Protection costs nothing.
+    header_cost = {"critical": 15, "high": 12, "medium": 8, "low": 3, "info": 0}
+    missing_names = [name for name, info in security_headers.items()
+                     if isinstance(info, dict) and not info.get('present', False)]
+    for name in missing_names:
+        score -= header_cost.get(HEADER_ADVICE.get(name, {}).get("severity", "medium"), 8)
+    counted = [n for n in missing_names if HEADER_ADVICE.get(n, {}).get("severity", "medium") != "info"]
+
+    if counted:
+        issues.append(f"{len(counted)} security header(s) missing: {', '.join(counted)}")
         recommendations.append("Implement missing security headers")
     
     # SSL/TLS kontrolü
@@ -1437,15 +1463,16 @@ def calculate_security_score(analysis: Dict) -> Dict:
     
     # Cookie güvenlik
     cookie_security = analysis.get("Cookie Security", {})
-    if isinstance(cookie_security, dict) and cookie_security.get("security_score", 0) < 70:
+    # (only when cookies were analysed: no Cookie Security entry must not count as insecure cookies)
+    if isinstance(cookie_security, dict) and "security_score" in cookie_security and cookie_security["security_score"] < 70:
         score -= 10
         issues.append("Insecure cookie configuration")
         recommendations.append("Implement secure cookie flags")
     
     # Güvenlik açıkları
     vulnerabilities = analysis.get("Security Vulnerabilities", {})
-    if vulnerabilities.get("missing_security_headers"):
-        score -= len(vulnerabilities["missing_security_headers"]) * 5
+    # Missing headers were already charged above (weighted by importance); charging them again here
+    # made every missing header cost twice.
     
     if vulnerabilities.get("insecure_practices"):
         score -= len(vulnerabilities["insecure_practices"]) * 10

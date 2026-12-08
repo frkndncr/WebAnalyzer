@@ -7,6 +7,18 @@
 - **CORS:** credentials are no longer enabled together with a wildcard origin; allowed origins are configurable via `CORS_ORIGINS` (comma-separated) and methods are limited to GET/POST/OPTIONS.
 - The API rate-limit store now evicts idle clients instead of growing without bound.
 
+### Changed - finding quality
+- **Missing security headers** are no longer all "critical" with "add the header". Each known header now has a realistic severity (a missing CSP or HSTS is medium, X-Frame-Options/Referrer-Policy/Permissions-Policy low, the deprecated X-XSS-Protection info), a plain explanation of what it protects against, a concrete fix with an example value, and the scanned URL as its location. The wording lives in `utils/header_advice.py`; the dashboard uses a generated copy (`python scripts/export_header_advice.py`). The Advanced Content Scanner, Web Technologies score and Security Analysis findings all use it.
+- Other Security Analysis findings (information disclosure, CORS, dangerous methods, TLS) now also report the scanned URL.
+- **Fewer false positives:** Web Technologies no longer reports Bootstrap/Tailwind/Bulma from substrings such as `arrow` or `has-text-align`, "Mixed Content" from XML namespaces and ordinary links, or "debug mode"/"SQL errors" from ordinary prose; the API scanner's SSRF check ignores payloads that are merely reflected in the page.
+- **Scoring:** a missing header was charged twice in the Web Technologies score, and a missing cookie analysis counted as insecure cookies; both fixed.
+
+### Security
+- Advanced Content Scanner: the code context stored with a secret finding contained the raw key (and neighbouring keys). All secrets are now masked there.
+
+### Tests
+- Characterization tests for the three largest modules (Advanced Content Scanner, API security scanner, Web Technologies) so they can be split into smaller files without changing behaviour.
+
 ### Added
 - **API keys:** set `API_KEYS` to require `X-API-Key` / `Authorization: Bearer` on every `/api/*` route (unset keeps the open default). The dashboard sends `VITE_API_KEY` when built with it.
 - **Scan limits:** `MAX_CONCURRENT_SCANS` (default 3) answers 429 with `Retry-After` when the server is busy, a duplicate scan of the same domain answers 409, finished scans are dropped from memory after an hour, and a crashed scan no longer holds its slot.
