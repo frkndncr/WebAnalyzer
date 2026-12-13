@@ -5,16 +5,27 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "webanalyzer-security"
 dynamic = ["version"]
-description = "Enterprise Domain Security & OSINT Analysis Platform"
+description = "Open-source attack-surface scanner: subdomains, DNS/email security, TLS, secrets and vulnerabilities with actionable findings, SARIF, a GitHub Action and a web dashboard"
 readme = "README.md"
 authors = [
     { name = "Furkan Dincer", email = "hi@c4softwarestudio.com" }
 ]
+requires-python = ">=3.8"
+keywords = ["security", "security-scanner", "vulnerability-scanner", "attack-surface", "recon", "reconnaissance",
+            "osint", "pentest", "bug-bounty", "subdomain-enumeration", "dns", "tls", "csp", "sarif", "devsecops"]
 classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "Intended Audience :: System Administrators",
     "Programming Language :: Python :: 3",
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Topic :: Security",
+    "Topic :: Internet :: WWW/HTTP",
+    "Topic :: System :: Networking :: Monitoring",
 ]
 dependencies = [
     "requests>=2.25.0",
@@ -50,6 +61,9 @@ dependencies = [
 [project.urls]
 "Homepage" = "https://github.com/frkndncr/WebAnalyzer"
 "Bug Tracker" = "https://github.com/frkndncr/WebAnalyzer/issues"
+"Documentation" = "https://github.com/frkndncr/WebAnalyzer/tree/main/docs"
+"Changelog" = "https://github.com/frkndncr/WebAnalyzer/blob/main/CHANGELOG.md"
+"Live Dashboard" = "https://webanalyzer.c4softwarestudio.com/"
 
 [project.scripts]
 webanalyzer = "cli:entry"
