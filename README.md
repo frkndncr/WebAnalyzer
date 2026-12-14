@@ -2,11 +2,11 @@
 
 # WebAnalyzer
 
-### The open-source reconnaissance dashboard
+### Find what's exposed on your domain — and exactly how to fix it
 
-**Run 31 recon & security modules against a domain from one interface — then turn the results into a shareable report.**
+**Open-source attack-surface scanner: 31 modules, findings with real severity, a fix and a location, plus monitoring that only pings you about what's new.**
 
-WebAnalyzer bridges passive OSINT enumeration and active vulnerability assessment, wraps it in a real dashboard, and gives you an executive report at the end. Built for penetration testers, bug bounty hunters, and security researchers.
+CLI · GitHub Action (SARIF) · self-hosted dashboard · HTML/PDF report — MIT licensed.
 
 [![Version](https://img.shields.io/pypi/v/webanalyzer-security?color=blue)](https://pypi.org/project/webanalyzer-security/)
 [![Python](https://img.shields.io/badge/python-3.8+-green?logo=python&logoColor=white)](https://www.python.org/)
@@ -23,14 +23,45 @@ WebAnalyzer bridges passive OSINT enumeration and active vulnerability assessmen
 
 ---
 
+## Try it in 30 seconds
+
+```bash
+pip install webanalyzer-security
+webanalyzer scan example.com --passive
+```
+
+```text
+example.com  score 71/100 (C)  findings 3 [critical 0 high 0 medium 2 low 1 info 0]
+  MEDIUM   Missing security header: Content-Security-Policy  (Security Analysis)
+  MEDIUM   Missing security header: Strict-Transport-Security  (Security Analysis)
+  LOW      Missing security header: X-Content-Type-Options  (Security Analysis)
+```
+
+Every finding comes with what it means, how to fix it and where — not just a red label:
+
+```text
+MEDIUM  Missing security header: Content-Security-Policy
+What it means  CSP is the strongest browser-side defence against XSS. Its absence does not
+               make the site vulnerable by itself; it removes the safety net.
+How to fix     Start with Content-Security-Policy-Report-Only, then enforce. Avoid 'unsafe-inline'.
+               Example: Content-Security-Policy: default-src 'self'; script-src 'self'; object-src 'none'
+Where          https://example.com/
+```
+
+## Three ways to use it
+
+| | Command | What you get |
+|---|---|---|
+| 🔍 **Audit a domain** | `webanalyzer scan example.com -f html -o report.html` | A client-ready report with severities, fixes and locations |
+| 🚦 **Gate your CI** | `uses: frkndncr/WebAnalyzer@v3` with `fail-on: high` | Findings in GitHub's Security tab (SARIF) and a failed build above the severity you choose; `--baseline` in the CLI fails only on new findings |
+| 🔔 **Monitor continuously** | `webanalyzer watch example.com --passive` | A daily re-scan and a Slack / Telegram / webhook ping only when something **new** appears — an expiring certificate on a forgotten subdomain, an exposed `.env`, a weakened DMARC |
+
 ## Why WebAnalyzer?
 
-Most reconnaissance tooling is a pile of separate CLIs you glue together yourself. WebAnalyzer takes the opposite approach:
-
-- **🎛️ One interface, many tools.** WHOIS, DNS, subdomains, WAF fingerprinting, SSL/TLS, CloudFlare origin unmasking, port scanning, content & secret scanning, API testing — selectable per scan, from a CLI *or* a web dashboard.
-- **📊 A dashboard, not just logs.** A React command center visualizes scores, findings, network maps, threat intel and attack paths in real time — with results persisted to MySQL so nothing is lost between sessions.
-- **📄 Reports you can hand over.** Every scan can be exported as JSON, CSV, or a styled executive HTML/PDF security report with remediation advice.
-- **🛡️ Built to survive real targets.** User-agent rotation, adaptive rate-limit backoff, proxy hooks and WAF-aware pacing keep scans running against protected infrastructure.
+- **🎯 Findings you can act on.** Severity is calibrated (a missing header is not "critical"), every finding has a concrete fix with an example value and a location, secrets are always masked, and known false positives are tested away.
+- **🎛️ One tool instead of ten.** WHOIS, DNS, subdomains, email security (SPF/DKIM/DMARC/MTA-STS), TLS, CSP, exposed files, cloud buckets, JS secrets and vulnerable libraries, API testing — selectable per scan.
+- **📊 A dashboard, not just logs.** A React command center with scores, findings, network maps and attack paths; `docker compose up -d` and it's running.
+- **🧩 Easy to extend.** Each module is one Python file with a decorator — see [`docs/WRITING_A_MODULE.md`](docs/WRITING_A_MODULE.md).
 
 > WebAnalyzer doesn't try to out-scan `nuclei` or `amass` — it gives you a cohesive **interface and reporting layer** on top of proven reconnaissance techniques.
 
