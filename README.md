@@ -17,7 +17,7 @@ CLI · GitHub Action (SARIF) · self-hosted dashboard · HTML/PDF report — MIT
 
 **[🖥️ Live Dashboard](https://webanalyzer.c4softwarestudio.com/) · [⚡ API & Docs](https://webanalyzer-api.onrender.com/docs) · [📝 Deep-dive Article](https://medium.com/@frkndncr/webanalyzer-next-gen-domain-reconnaissance-vulnerability-scanner-94fe899a64d1)**
 
-<img src="docs/assets/demo.gif" alt="WebAnalyzer scanning a domain: pick modules, watch results arrive, read the findings" width="820" />
+<img src="docs/assets/dashboard_overview.png" alt="WebAnalyzer dashboard overview: average score, findings by severity and recent scans" width="820" />
 
 </div>
 
@@ -116,7 +116,7 @@ The database is optional for single scans (results also persist to `logs/<domain
 ## What it does
 
 <div align="center">
-<img src="docs/assets/dashboard_ui_mockup.png" alt="WebAnalyzer analysis view" width="820" />
+<img src="docs/assets/demo.gif" alt="WebAnalyzer scanning a domain: pick modules, watch results arrive, read the findings" width="820" />
 </div>
 
 ### Analysis modules
