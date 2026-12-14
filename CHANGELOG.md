@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.11.0] - 2026-12-14
+
+### Added
+- **Source Map Exposure:** finds production `.map` files (via `sourceMappingURL`, the `SourceMap` header or `<script>.map`) and reports how many original source files they reveal; medium when the full source code is included. Inline source maps are reported too. Only the site's own scripts are requested.
+- **GraphQL Exposure** (active): finds GraphQL endpoints on common paths, reports enabled introspection (with type count and whether mutations exist) and exposed GraphiQL / Playground / Apollo Sandbox IDEs.
+- **Robots & Sitemap:** lists `robots.txt` rules, flags the ones that point at admin, backup, staging, debug or API areas, and counts sitemap URLs.
+- **Favicon Fingerprint:** the Shodan favicon hash (`http.favicon.hash:<n>`) for finding related hosts and origins behind CDNs; recognises known default icons.
+- **Exposed Files:** 11 more checks - `.env.local` / `.env.production`, `.svn/wc.db`, `.npmrc` tokens, `.aws/credentials`, private SSH keys, `docker-compose.yml`, `web.config`, Laravel and WordPress debug logs, ELMAH. Every hit is still confirmed by the file's content.
+
+### Changed
+- README leads with what the tool finds, a 30-second try-it, sample findings and the current dashboard.
+
 ## [3.10.0] - 2026-12-08
 
 ### Security

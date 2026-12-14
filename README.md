@@ -4,7 +4,7 @@
 
 ### Find what's exposed on your domain — and exactly how to fix it
 
-**Open-source attack-surface scanner: 31 modules, findings with real severity, a fix and a location, plus monitoring that only pings you about what's new.**
+**Open-source attack-surface scanner: 35 modules, findings with real severity, a fix and a location, plus monitoring that only pings you about what's new.**
 
 CLI · GitHub Action (SARIF) · self-hosted dashboard · HTML/PDF report — MIT licensed.
 
@@ -59,7 +59,7 @@ Where          https://example.com/
 ## Why WebAnalyzer?
 
 - **🎯 Findings you can act on.** Severity is calibrated (a missing header is not "critical"), every finding has a concrete fix with an example value and a location, secrets are always masked, and known false positives are tested away.
-- **🎛️ One tool instead of ten.** WHOIS, DNS, subdomains, email security (SPF/DKIM/DMARC/MTA-STS), TLS, CSP, exposed files, cloud buckets, JS secrets and vulnerable libraries, API testing — selectable per scan.
+- **🎛️ One tool instead of ten.** WHOIS, DNS, subdomains, email security (SPF/DKIM/DMARC/MTA-STS), TLS, CSP, exposed files and source maps, GraphQL introspection, cloud buckets, JS secrets and vulnerable libraries, API testing — selectable per scan.
 - **📊 A dashboard, not just logs.** A React command center with scores, findings, network maps and attack paths; `docker compose up -d` and it's running.
 - **🧩 Easy to extend.** Each module is one Python file with a decorator — see [`docs/WRITING_A_MODULE.md`](docs/WRITING_A_MODULE.md).
 
@@ -154,6 +154,10 @@ The database is optional for single scans (results also persist to `logs/<domain
 | **CSP Analysis** | Whether the Content-Security-Policy really blocks script injection | 🟢 |
 | **Frontend Hardening** | Third-party scripts without SRI, mixed content, forms over HTTP, tabnabbing | 🟢 |
 | **Subdomain Certificates** | Expired / expiring / untrusted certificates on subdomains from CT logs | 🟡 |
+| **Source Map Exposure** | Production `.map` files that hand out the original JavaScript source | 🟢 |
+| **GraphQL Exposure** | GraphQL endpoints, enabled introspection, exposed GraphiQL / Playground | 🔴 |
+| **Robots & Sitemap** | `robots.txt` rules pointing at admin/backup/staging areas, sitemap size | 🟢 |
+| **Favicon Fingerprint** | Shodan favicon hash to find related hosts and the origin behind a CDN | 🟢 |
 
 Plus an **Attack Path Planner** that chains findings into a logical exploit roadmap. See [`docs/Modules.md`](docs/Modules.md) for details.
 
@@ -221,7 +225,7 @@ graph LR
     API[FastAPI backend - api.py]
     ENG[Module engine + bulk processor]
     DB[(MySQL)]
-    MODS[31 analysis modules]
+    MODS[35 analysis modules]
 
     CLI --> ENG
     UI --> API --> ENG --> MODS

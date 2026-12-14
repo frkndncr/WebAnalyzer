@@ -16,12 +16,13 @@ MAX_BYTES = 256 * 1024
 REDIRECTS = (301, 302, 303, 307, 308)
 
 
-def default_get(url: str, method: str = "GET", headers: Optional[dict] = None):
+def default_get(url: str, method: str = "GET", headers: Optional[dict] = None, data: Optional[bytes] = None):
     """One HTTP request, no redirects, streamed. Returns a ``requests.Response``."""
     import requests
 
     merged = {"User-Agent": USER_AGENT, **(headers or {})}
-    return requests.request(method, url, headers=merged, timeout=TIMEOUT, allow_redirects=False, stream=True)
+    return requests.request(method, url, headers=merged, data=data, timeout=TIMEOUT,
+                            allow_redirects=False, stream=True)
 
 
 def body(response, limit: int = MAX_BYTES) -> bytes:
@@ -110,6 +111,21 @@ def resolve(name: str, rtype: str = "A", timeout: float = 5.0) -> Optional[List[
 
 
 _HOST = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
+
+
+def same_site(host: Optional[str], domain: str) -> bool:
+    """``host`` is ``domain`` itself, its ``www.`` variant or one of its subdomains."""
+    host, domain = (host or "").lower().removeprefix("www."), (domain or "").lower().removeprefix("www.")
+    return bool(host) and (host == domain or host.endswith("." + domain))
+
+
+def fetch_url(url: str, domain: str, get: Optional[Callable] = None) -> Tuple[Optional[object], str]:
+    """:func:`fetch` for an absolute https URL on ``domain`` or one of its subdomains (anything else: ``None``)."""
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or not same_site(parsed.hostname, domain):
+        return None, url
+    path = (parsed.path or "/") + (f"?{parsed.query}" if parsed.query else "")
+    return fetch(parsed.hostname, path, get=get)
 
 
 def clean_host(value: str) -> str:

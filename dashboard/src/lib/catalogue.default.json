@@ -176,6 +176,13 @@
       "active": false
     },
     {
+      "name": "Source Map Exposure",
+      "description": "Production JavaScript source maps that reveal the original code",
+      "group": "security",
+      "weight": "light",
+      "active": false
+    },
+    {
       "name": "Privacy & Trackers",
       "description": "Third-party trackers, consent and privacy-policy signals",
       "group": "security",
@@ -186,6 +193,20 @@
       "name": "JS Library Vulnerabilities",
       "description": "Known CVEs in the JavaScript libraries a page loads (OSV)",
       "group": "security",
+      "weight": "light",
+      "active": false
+    },
+    {
+      "name": "Robots & Sitemap",
+      "description": "robots.txt rules that point at sensitive areas, and sitemap size",
+      "group": "recon",
+      "weight": "light",
+      "active": false
+    },
+    {
+      "name": "Favicon Fingerprint",
+      "description": "Shodan favicon hash to find related hosts and identify products",
+      "group": "recon",
       "weight": "light",
       "active": false
     },
@@ -214,6 +235,13 @@
       "name": "DNS Zone Transfer",
       "description": "Open AXFR zone transfers on the nameservers",
       "group": "offensive",
+      "weight": "light",
+      "active": true
+    },
+    {
+      "name": "GraphQL Exposure",
+      "description": "GraphQL endpoints, introspection and exposed GraphQL IDEs",
+      "group": "security",
       "weight": "light",
       "active": true
     }
@@ -266,12 +294,16 @@
       "Subdomain Certificates",
       "TLS Health",
       "Cookies & CORS",
+      "Source Map Exposure",
       "Privacy & Trackers",
       "JS Library Vulnerabilities",
+      "Robots & Sitemap",
+      "Favicon Fingerprint",
       "HTTP Methods & Redirects",
       "Exposed Files",
       "Cloud Storage",
-      "DNS Zone Transfer"
+      "DNS Zone Transfer",
+      "GraphQL Exposure"
     ]
   }
 }

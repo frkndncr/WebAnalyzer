@@ -59,3 +59,21 @@ This document describes all individual scanning modules encapsulated within the 
 ### 12. Subdomain Takeover (`subdomain_takeover.py`)
 - **Purpose:** Probes subdomains to discover abandoned third-party services still attached to CNAME records.
 - **Capabilities:** Compares HTTP error messages off dangling CNAME targets against a mapping table of over 40 distinct services (AWS S3, GitHub Pages, Heroku, Azure App Service). Determines the risk difficulty (Easy vs Hard) to claim the subdomain.
+
+## Plugin Modules (`modules/plugins/`)
+
+Each plugin is one file registered with `@module(...)`. The newest ones:
+
+### Source Map Exposure (`source_maps.py`)
+- **Purpose:** Finds production JavaScript source maps that give away the original source tree.
+- **How:** Reads the home page, the site's own `<script>` files (third-party scripts are never requested), follows `//# sourceMappingURL` / the `SourceMap` header or tries `<script>.map`, and confirms the file really is a version-3 map. Low when only file names leak, medium when `sourcesContent` ships the full code. Inline maps are reported separately. Passive.
+
+### GraphQL Exposure (`graphql_exposure.py`)
+- **Purpose:** Finds GraphQL endpoints and whether they answer introspection or serve an IDE.
+- **How:** Sends `{__typename}` to a few common paths, then one introspection query; reports the number of types and whether mutations exist. Introspection enabled is medium, an exposed GraphiQL / Playground / Apollo Sandbox low. **Active** (verified domains only on the public demo).
+
+### Robots & Sitemap (`robots_sitemap.py`)
+- **Purpose:** Lists `robots.txt` rules and flags the ones that point at admin, backup, staging, debug or API areas (an info finding: robots.txt is a map, not a lock), and counts sitemap URLs. Passive.
+
+### Favicon Fingerprint (`favicon_hash.py`)
+- **Purpose:** Computes the Shodan favicon hash (`http.favicon.hash:<n>`) to find the site's other hosts or its origin behind a CDN, and recognises a few well-known default icons. Passive.

@@ -45,11 +45,11 @@ describe('buildCatalogue', () => {
 
 describe('bundled snapshot', () => {
   it('contains the built-in modules, the shipped plugin and the intrusive flags', () => {
-    expect(DEFAULT_CATALOGUE.names).toHaveLength(31);
+    expect(DEFAULT_CATALOGUE.names).toHaveLength(35);
     expect(DEFAULT_CATALOGUE.names).toContain('Security.txt');
     expect(DEFAULT_CATALOGUE.names).toContain('Email Security');
     expect([...DEFAULT_CATALOGUE.activeNames].sort()).toEqual(
-      ['Advanced Content Scan', 'Cloud Storage', 'CloudFlare Bypass', 'DNS Zone Transfer', 'Exposed Files',
+      ['Advanced Content Scan', 'Cloud Storage', 'CloudFlare Bypass', 'DNS Zone Transfer', 'Exposed Files', 'GraphQL Exposure',
         'Nmap Zero Day Scan', 'Subdomain Takeover']);
   });
 
@@ -57,6 +57,6 @@ describe('bundled snapshot', () => {
     for (const list of Object.values(DEFAULT_CATALOGUE.presets)) {
       for (const n of list) expect(DEFAULT_CATALOGUE.byName[n]).toBeDefined();
     }
-    expect(DEFAULT_CATALOGUE.presets.full).toHaveLength(31);
+    expect(DEFAULT_CATALOGUE.presets.full).toHaveLength(35);
   });
 });

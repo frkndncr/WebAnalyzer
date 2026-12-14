@@ -4,7 +4,7 @@
 
 ### Açık kaynak keşif (reconnaissance) paneli
 
-**Bir alan adına 31 keşif ve güvenlik modülünü tek arayüzden çalıştırın — sonucu paylaşılabilir bir rapora dönüştürün.**
+**Bir alan adına 35 keşif ve güvenlik modülünü tek arayüzden çalıştırın — sonucu paylaşılabilir bir rapora dönüştürün.**
 
 WebAnalyzer pasif OSINT keşfi ile aktif zafiyet değerlendirmesi arasında köprü kurar, bunu gerçek bir panele sarar ve sonunda size yönetici düzeyinde bir rapor verir. Sızma testi uzmanları, bug bounty avcıları ve güvenlik araştırmacıları için tasarlandı.
 
@@ -108,6 +108,25 @@ Tekil taramalar için veritabanı opsiyoneldir (sonuçlar `logs/<domain>/results
 | **Nmap Zero-Day Tarama** | Port tarama & servis parmak izi | 🔴 |
 | **Phishing Tespiti** | Typosquat / benzer alan adı çözümleyici | 🔴 |
 | **API Güvenlik Tarayıcı** | API endpoint keşfi & zafiyet testi | 🟣 |
+| **E-posta Güvenliği** | SPF, DKIM, DMARC ve MTA-STS | 🟢 |
+| **TLS Sağlığı** | Sertifika süresi ve güveni, anahtar gücü, eski protokoller | 🟢 |
+| **DNS Sağlığı** | Tek/sarkan nameserver, CAA, DNSSEC | 🟢 |
+| **Cookie & CORS** | Cookie bayrakları, gevşek cross-origin politikası | 🟢 |
+| **HTTP Metotları & Yönlendirmeler** | HTTP→HTTPS yönlendirmesi, riskli metotlar, TRACE | 🟢 |
+| **Gizlilik & Takipçiler** | Üçüncü taraf takipçiler, çerez onayı ve gizlilik politikası (KVKK/GDPR) | 🟢 |
+| **JS Kütüphane Zafiyetleri** | Sayfanın yüklediği JavaScript kütüphanelerindeki bilinen CVE'ler (OSV) | 🟢 |
+| **Varlık Envanteri** | Adresler, ASN, sertifika şeffaflığı host adları | 🟡 |
+| **Security.txt** | RFC 9116 zafiyet bildirim iletişimi | 🟢 |
+| **Açık Dosyalar** | `.git`, `.env`, yedekler, `.npmrc`, loglar, phpinfo, actuator, debug konsolları | 🔴 |
+| **Bulut Depolama** | Alan adıyla aynı isimli, herkese açık S3 / GCS bucket'ları | 🔴 |
+| **DNS Zone Transfer** | Nameserver'larda açık AXFR | 🔴 |
+| **CSP Analizi** | Content-Security-Policy script enjeksiyonunu gerçekten engelliyor mu | 🟢 |
+| **Ön Yüz Sıkılaştırma** | SRI'sız üçüncü taraf script'ler, mixed content, HTTP formlar, tabnabbing | 🟢 |
+| **Subdomain Sertifikaları** | CT loglarındaki subdomain'lerde süresi dolmuş / dolmak üzere / güvenilmeyen sertifikalar | 🟡 |
+| **Source Map İfşası** | Orijinal JavaScript kaynağını veren production `.map` dosyaları | 🟢 |
+| **GraphQL İfşası** | GraphQL endpoint'leri, açık introspection, açık GraphiQL / Playground | 🔴 |
+| **Robots & Sitemap** | Admin/yedek/staging alanlarını gösteren `robots.txt` kuralları, sitemap boyutu | 🟢 |
+| **Favicon Parmak İzi** | İlgili host'ları ve CDN arkasındaki origin'i bulmak için Shodan favicon hash'i | 🟢 |
 
 Ayrıca bulguları mantıksal bir istismar yol haritasına dönüştüren bir **Saldırı Yolu Planlayıcı** vardır. Ayrıntılar için [`docs/Modules.md`](docs/Modules.md).
 
@@ -158,7 +177,7 @@ graph LR
     API[FastAPI backend - api.py]
     ENG[Modül motoru + bulk işleyici]
     DB[(MySQL)]
-    MODS[31 analiz modülü]
+    MODS[35 analiz modülü]
 
     CLI --> ENG
     UI --> API --> ENG --> MODS
