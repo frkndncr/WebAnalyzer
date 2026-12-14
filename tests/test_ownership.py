@@ -15,9 +15,11 @@ def fresh_cache():
 # ─────────────────────────── module classification ───────────────────────────
 
 def test_the_intrusive_modules_are_the_active_ones():
+    from modules import registry
+    registry.discover_plugins()      # the shipped plugins, as the API and CLI load them
     assert o.active_modules() == {
         "Advanced Content Scan", "Nmap Zero Day Scan", "Subdomain Takeover", "CloudFlare Bypass",
-        "Exposed Files", "Cloud Storage", "DNS Zone Transfer",
+        "Exposed Files", "Cloud Storage", "DNS Zone Transfer", "GraphQL Exposure",
     }
 
 
